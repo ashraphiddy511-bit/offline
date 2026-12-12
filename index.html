@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline P2P Chat & ID Generator</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+        .app-container {
+            width: 100%;
+            max-width: 620px;
+            background-color: #1e293b;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 92vh;
+            max-height: 820px;
+        }
+        header {
+            background-color: #0284c7;
+            padding: 14px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        header h1 {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        .status-badge {
+            font-size: 0.8rem;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background-color: #dc2626;
+            font-weight: 600;
+        }
+        .status-badge.connected {
+            background-color: #16a34a;
+        }
+        .setup-panel {
+            padding: 14px 16px;
+            background-color: #1e293b;
+            border-bottom: 1px solid #334155;
+            overflow-y: auto;
+        }
+        .role-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        button {
+            background-color: #0284c7;
+            color: white;
+            border: none;
+            padding: 9px 13px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #0369a1;
+        }
+        button:disabled {
+            background-color: #475569;
+            cursor: not-allowed;
+        }
+        button.secondary {
+            background-color: #334155;
+        }
+        button.secondary:hover {
+            background-color: #475569;
+        }
+        button.test-btn {
+            background-color: #7c3aed;
+        }
+        button.test-btn:hover {
+            background-color: #6d28d9;
+        }
+        .step-box {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .step-box.active {
+            display: flex;
+        }
+        label {
+            font-size: 0.82rem;
+            color: #cbd5e1;
+            font-weight: 500;
+        }
+        textarea {
+            width: 100%;
+            height: 68px;
+            background-color: #0f172a;
+            color: #38bdf8;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 8px;
+            font-family: monospace;
+            font-size: 0.75rem;
+            resize: none;
+        }
+        .row {
+            display: flex;
+            gap: 8px;
+        }
+        .chat-box {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background-color: #0f172a;
+        }
+        .message {
+            max-width: 78%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            word-wrap: break-word;
+        }
+        .message.me {
+            align-self: flex-end;
+            background-color: #0284c7;
+            color: white;
+            border-bottom-right-radius: 2px;
+        }
+        .message.peer {
+            align-self: flex-start;
+            background-color: #334155;
+            color: #f8fafc;
+            border-bottom-left-radius: 2px;
+        }
+        .message.system {
+            align-self: center;
+            background-color: transparent;
+            color: #94a3b8;
+            font-size: 0.8rem;
+            font-style: italic;
+            text-align: center;
+        }
+        .meta {
+            font-size: 0.7rem;
+            opacity: 0.75;
+            margin-top: 4px;
+            text-align: right;
+        }
+        .input-area {
+            display: flex;
+            gap: 8px;
+            padding: 12px;
+            background-color: #1e293b;
+            border-top: 1px solid #334155;
+        }
+        input[type="text"] {
+            flex: 1;
+            background-color: #0f172a;
+            border: 1px solid #334155;
+            color: white;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            outline: none;
+        }
+        input[type="text"]:focus {
+            border-color: #0284c7;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <h1>Offline P2P Chat</h1>
+        <span id="statusBadge" class="status-badge">Disconnected</span>
+    </header>
+
+    <div class="setup-panel" id="setupPanel">
+        <div class="role-buttons">
+            <button id="btnStartHost">1. Generate Host ID</button>
+            <button id="btnStartJoin" class="secondary">2. Join with ID</button>
+            <button id="btnSelfTest" class="test-btn">Test ID &amp; Chat Locally</button>
+        </div>
+
+        <div id="hostStep" class="step-box">
+            <label>Your Generated Host ID (Copy &amp; send to peer):</label>
+            <div class="row">
+                <textarea id="hostOfferOutput" readonly placeholder="Click '1. Generate Host ID' above..."></textarea>
+                <button id="btnCopyOffer" class="secondary">Copy ID</button>
+            </div>
+            <label>Paste Peer's Answer ID below to connect:</label>
+            <div class="row">
+                <textarea id="hostAnswerInput" placeholder="Paste Answer ID here..."></textarea>
+                <button id="btnHostConnect">Connect</button>
+            </div>
+        </div>
+
+        <div id="guestStep" class="step-box">
+            <label>Paste Host ID below to generate your Answer ID:</label>
+            <div class="row">
+                <textarea id="guestOfferInput" placeholder="Paste Host ID here..."></textarea>
+                <button id="btnGenerateAnswer">Generate Answer ID</button>
+            </div>
+            <label>Your Generated Answer ID (Copy &amp; send back to Host):</label>
+            <div class="row">
+                <textarea id="guestAnswerOutput" readonly placeholder="Answer ID will appear here..."></textarea>
+                <button id="btnCopyAnswer" class="secondary">Copy ID</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="chat-box" id="chatBox">
+        <div class="message system">Generate a Host ID to connect two devices, or click "Test ID &amp; Chat Locally" to test on this device.</div>
+    </div>
+
+    <form class="input-area" id="chatForm">
+        <input type="text" id="messageInput" placeholder="Type a message..." disabled autocomplete="off" />
+        <button type="submit" id="btnSend" disabled>Send</button>
+    </form>
+</div>
+
+<script>
+    const rtcConfig = { iceServers: [] };
+
+    let peerConnection = null;
+    let dataChannel = null;
+    let loopbackPeer = null;
+
+    const statusBadge = document.getElementById("statusBadge");
+    const setupPanel = document.getElementById("setupPanel");
+    const hostStep = document.getElementById("hostStep");
+    const guestStep = document.getElementById("guestStep");
+
+    const btnStartHost = document.getElementById("btnStartHost");
+    const btnStartJoin = document.getElementById("btnStartJoin");
+    const btnSelfTest = document.getElementById("btnSelfTest");
+
+    const hostOfferOutput = document.getElementById("hostOfferOutput");
+    const btnCopyOffer = document.getElementById("btnCopyOffer");
+    const hostAnswerInput = document.getElementById("hostAnswerInput");
+    const btnHostConnect = document.getElementById("btnHostConnect");
+
+    const guestOfferInput = document.getElementById("guestOfferInput");
+    const btnGenerateAnswer = document.getElementById("btnGenerateAnswer");
+    const guestAnswerOutput = document.getElementById("guestAnswerOutput");
+    const btnCopyAnswer = document.getElementById("btnCopyAnswer");
+
+    const chatBox = document.getElementById("chatBox");
+    const chatForm = document.getElementById("chatForm");
+    const messageInput = document.getElementById("messageInput");
+    const btnSend = document.getElementById("btnSend");
+
+    function appendMessage(text, type) {
+        const msgDiv = document.createElement("div");
+        msgDiv.className = "message " + type;
+        msgDiv.textContent = text;
+
+        if (type !== "system") {
+            const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            const meta = document.createElement("div");
+            meta.className = "meta";
+            meta.textContent = time;
+            msgDiv.appendChild(meta);
+        }
+
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function setConnectedState(isConnected, hideSetup) {
+        if (isConnected) {
+            statusBadge.textContent = "Connected";
+            statusBadge.classList.add("connected");
+            messageInput.disabled = false;
+            btnSend.disabled = false;
+            if (hideSetup) {
+                setupPanel.style.display = "none";
+            }
+            appendMessage("P2P connection active! Send a message below.", "system");
+            messageInput.focus();
+        } else {
+            statusBadge.textContent = "Disconnected";
+            statusBadge.classList.remove("connected");
+            messageInput.disabled = true;
+            btnSend.disabled = true;
+            setupPanel.style.display = "block";
+            appendMessage("Peer disconnected.", "system");
+        }
+    }
+
+    function setupDataChannel(channel, hideSetup) {
+        channel.onopen = function () {
+            setConnectedState(true, hideSetup);
+        };
+        channel.onclose = function () {
+            setConnectedState(false, false);
+        };
+        channel.onerror = function (err) {
+            console.error("DataChannel error:", err);
+        };
+        channel.onmessage = function (event) {
+            appendMessage(event.data, "peer");
+        };
+    }
+
+    function resetConnections() {
+        if (peerConnection) {
+            peerConnection.close();
+            peerConnection = null;
+        }
+        if (loopbackPeer) {
+            loopbackPeer.close();
+            loopbackPeer = null;
+        }
+        dataChannel = null;
+    }
+
+    function createPeerConnection() {
+        resetConnections();
+        peerConnection = new RTCPeerConnection(rtcConfig);
+
+        peerConnection.onconnectionstatechange = function () {
+            if (
+                peerConnection &&
+                (peerConnection.connectionState === "disconnected" ||
+                    peerConnection.connectionState === "failed" ||
+                    peerConnection.connectionState === "closed")
+            ) {
+                setConnectedState(false, false);
+            }
